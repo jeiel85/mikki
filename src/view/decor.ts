@@ -15,7 +15,7 @@ ${NOISE}${MEDIUM}${SHADE}
 varying vec3 vN, vW, vO; varying vec4 vFx, vT; varying float vF;
 float vn3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); float a = i.z*37.; return mix(mix(mix(h21(i.xy + a), h21(i.xy + vec2(1,0) + a), f.x), mix(h21(i.xy + vec2(0,1) + a), h21(i.xy + vec2(1,1) + a), f.x), f.y), mix(mix(h21(i.xy + a + 37.), h21(i.xy + vec2(1,0) + a + 37.), f.x), mix(h21(i.xy + vec2(0,1) + a + 37.), h21(i.xy + vec2(1,1) + a + 37.), f.x), f.y), f.z); }
 float bump(vec3 p){ return vn3(p*vec3(1.6,3.2,1.6))*.6 + vn3(p*4.3)*.28 + vn3(p*9.7)*.13; }
-void main(){
+uniform float uAfloat; void main(){
   vec3 N = normalize(vN); if(!gl_FrontFacing) N = -N; float k = vFx.y, ao = vFx.w, rough = .75, thin = 0.; vec3 alb, em = vec3(0.); vec3 o = vO*6.;
   float n = fbm(o.xy*1.3 + o.z*1.7 + vT.w*9.), m = fbm(o.zy*3.1 + o.x*2.3 + vT.w*5.), fine = vn(o.xy*9. + o.z*11.);
   if(k < .5){ alb = mix(vec3(.17,.16,.15), vec3(.42,.38,.33), smoothstep(.3,.7,n)); alb = mix(alb, vec3(.09,.09,.1), smoothstep(.55,.75,m)); float top = smoothstep(.15,.75,N.y + (n - .5)*.8); alb = mix(alb, vT.rgb*.7, top*.75*vT.w + .0); alb *= .75 + .5*fine;
@@ -26,6 +26,7 @@ void main(){
   else if(k < 4.5){ alb = mix(vec3(.74,.7,.6), vec3(.42,.42,.36), smoothstep(.35,.75,n)); rough = .6; }
   else if(k < 5.5){ alb = mix(vec3(.2,.2,.05), vec3(.5,.42,.1), fine*.5 + .5*smoothstep(0.,1.,vO.y + .3)); thin = 1.; rough = .4; }
   else if(k < 6.5){ alb = vT.rgb; rough = .3; } else { alb = mix(vec3(.93,.92,.88), vT.rgb, .25); thin = .6; rough = .5; }
+  if(uAfloat < .5 && uSurf < 100. && vW.y > uSurf + waveY(vW.xz) - .1) discard; // reefs and wrecks never break the surface
   float a = vF; if(a < .99){ if(h21(floor(gl_FragCoord.xy)) > a) discard; }
   vec3 c = shade(alb, N, vW, rough, mix(.35, 1., ao), thin, 0.) + em*exp(-uDensity*max(uFront - vW.z, 0.)); gl_FragColor = vec4(c, 1.);
 }`;
@@ -43,7 +44,7 @@ export class Props {
       const g = new THREE.InstancedBufferGeometry(); g.index = p.geo.index; for (const a of ['position', 'normal', 'aFx']) g.setAttribute(a, p.geo.getAttribute(a));
       const pos = new Float32Array(cap * 4), rot = new Float32Array(cap * 4), tint = new Float32Array(cap * 4), fade = new Float32Array(cap);
       g.setAttribute('iPos', new THREE.InstancedBufferAttribute(pos, 4).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('iRot', new THREE.InstancedBufferAttribute(rot, 4).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('iTint', new THREE.InstancedBufferAttribute(tint, 4).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('iFade', new THREE.InstancedBufferAttribute(fade, 1).setUsage(THREE.DynamicDrawUsage));
-      const m = new THREE.Mesh(g, mat({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { uSize: { value: p.meta.size } }, side: THREE.DoubleSide })); m.frustumCulled = false; this.group.add(m); k = { m, g, pos, rot, tint, fade, n: 0, cap }; this.kinds.set(kind, k);
+      const m = new THREE.Mesh(g, mat({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { uSize: { value: p.meta.size }, uAfloat: { value: kind === 'boat' || kind === 'lure' ? 1 : 0 } }, side: THREE.DoubleSide })); m.frustumCulled = false; this.group.add(m); k = { m, g, pos, rot, tint, fade, n: 0, cap }; this.kinds.set(kind, k);
     }
     return k;
   }

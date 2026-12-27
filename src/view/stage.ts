@@ -8,7 +8,7 @@ import { Fx, P } from './fx.ts';
 import { setDepth, water } from './medium.ts';
 import { loadPack } from './pack.ts';
 import { Post } from './post.ts';
-import { Jaws, Jellies, Line } from './rig.ts';
+import { Breath, Jaws, Jellies, Line } from './rig.ts';
 import { Backdrop, SKIES } from './sea.ts';
 
 /** Where the surface lies when a trip begins, in view units. */
@@ -19,8 +19,8 @@ type Scene = 'title' | 'drop' | 'trip';
 
 export class Stage {
   readonly gl: THREE.WebGLRenderer; readonly scene = new THREE.Scene(); readonly cam = new THREE.PerspectiveCamera(36.87, 1, 0.5, 700); readonly post: Post; readonly sea = new Backdrop(); readonly fx = new Fx();
-  zoo!: Zoo; private crowd!: Crowd; private schools = new Schools(); private props!: Props; private scenery = new Scenery(); private line = new Line(); private jaws = new Jaws(); private jellies = new Jellies();
-  run: Run | null = null; mode: Scene = 'title'; halfX = 4; time = 0; calm = false; quality = 2;
+  zoo!: Zoo; private crowd!: Crowd; private schools = new Schools(); private props!: Props; private scenery = new Scenery(); private line = new Line(); private jaws = new Jaws(); private breath = new Breath(); private jellies = new Jellies();
+  run: Run | null = null; mode: Scene = 'title'; halfX = 4; time = 0; calm = false; quality = 2; lureTint: [number, number, number] = [1, 0.36, 0.1];
   private hunters = new Map<number, Creature>(); private bait: Creature | null = null; private old: { c: Creature; t: number } | null = null; private giant: { c: Creature; x: number; y: number; dir: number } | null = null; private giantIn = 2.5;
   private lastScroll = 0; private lastScale = 1; private scroll = 0; private shake = 0; private punch = 0; private flash = 0; private red = 0; private aberr = 0; private rush = 0; private frenzy = 0; private focus = 0; private roll = 0; private camX = 0; private camY = SURF0 + 0.75; private camZ = 24; private dim = 0; private dimTo = 0;
   private mouthAt = 0.12; private face = 1; private baitAng = -0.9; private gulp = 0; private loom = 0; private slip = { x: 0, y: 0, v: 0, on: false }; private lineUp = 0; private dropT = 0; private dropDone: (() => void) | null = null; private lookDepth = 0; private leapSurf = 0; private leapDir = 1; private wet = 0; private lure = { x: 0, y: SURF0 + 1.6, vx: 0, a: 0 }; private hookFlash = 0; private surfNow = SURF0; private snapshot: ((c: HTMLCanvasElement) => void) | null = null; private W = 1; private H = 1; private tmp = new THREE.Vector3();
@@ -28,7 +28,7 @@ export class Stage {
   constructor(canvas: HTMLCanvasElement) {
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false });
     this.gl.outputColorSpace = THREE.LinearSRGBColorSpace; this.gl.setClearColor(0x04101c, 1); this.post = new Post(this.gl);
-    this.scene.add(this.sea.mesh, this.fx.mesh, this.fx.motes, this.line.mesh, this.jaws.mesh, this.jellies.mesh);
+    this.scene.add(this.sea.mesh, this.fx.mesh, this.fx.motes, this.line.mesh, this.jaws.mesh, this.breath.mesh, this.jellies.mesh);
   }
   async load(base = ''): Promise<void> {
     const [fish, props] = await Promise.all([loadPack(`${base}fish/fish`), loadPack(`${base}props`)]);
@@ -40,14 +40,16 @@ export class Stage {
     this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.halfX = (8 * w) / h; this.fx.budget = [0.45, 0.7, 1, 1][this.quality] ?? 1; const m = this.fx.motes.material as THREE.ShaderMaterial; m.uniforms.uHalfX.value = this.halfX; m.uniforms.uPx.value = (h * r) / 16;
   }
   sky(id: keyof typeof SKIES): void { this.sea.sky(id); }
+  get fishAt(): { x: number; y: number } | null { return this.bait ? this.toScreen(this.bait.root.position.x, this.bait.root.position.y, this.bait.root.position.z) : null; }
+  get unit(): number { return Math.abs(this.toScreen(1, 0).x - this.toScreen(0, 0).x); }
   /** World to CSS pixels. */
   toScreen(x: number, y: number, z = 0): { x: number; y: number } { this.tmp.set(x, y, z).project(this.cam); return { x: (this.tmp.x * 0.5 + 0.5) * this.W, y: (0.5 - this.tmp.y * 0.5) * this.H }; }
   photo(cb: (c: HTMLCanvasElement) => void): void { this.snapshot = cb; }
 
   // ---- scenes ---------------------------------------------------------------------------------
-  private wipe(): void { for (const c of this.hunters.values()) c.dispose(); this.hunters.clear(); this.bait?.dispose(); this.bait = null; this.old?.c.dispose(); this.old = null; this.giant?.c.dispose(); this.giant = null; this.jaws.mesh.visible = false; this.schools.clear(); this.fx.clear(); this.slip = { x: 0, y: 0, v: 0, on: false }; this.lineUp = 0; }
+  private wipe(): void { for (const c of this.hunters.values()) c.dispose(); this.hunters.clear(); this.bait?.dispose(); this.bait = null; this.old?.c.dispose(); this.old = null; this.giant?.c.dispose(); this.giant = null; this.jaws.mesh.visible = this.breath.mesh.visible = false; this.breath.u.uA.value = 0; this.schools.clear(); this.fx.clear(); this.slip = { x: 0, y: 0, v: 0, on: false }; this.lineUp = 0; }
   toTitle(): void {
-    this.wipe(); this.run = null; this.mode = 'title'; this.surfNow = SURF0; this.camX = 0; this.camY = SURF0 + 0.75; this.camZ = 24; this.lookDepth = 4; this.scroll = 0; this.lastScroll = 0; this.scenery.clear(); this.scenery.seed(SURF0, this.halfX); this.giantIn = 2; this.lure = { x: 0, y: SURF0 + 1.5, vx: 0, a: 0 }; this.line.strands = 3; this.frenzy = this.rush = this.red = this.punch = this.shake = 0; this.dim = 1; this.dimTo = 0;
+    this.wipe(); this.run = null; this.mode = 'title'; this.surfNow = SURF0; this.camX = 0; this.camY = SURF0 + 0.75; this.camZ = 24; this.lookDepth = 4; this.scroll = 0; this.lastScroll = 0; this.scenery.clear(); this.scenery.seed(SURF0, this.halfX); this.giantIn = 2; this.lure = { x: 0, y: SURF0 + 11, vx: 0, a: 0 }; this.line.strands = 3; this.frenzy = this.rush = this.red = this.punch = this.shake = 0; this.dim = 1; this.dimTo = 0;
   }
   /** The lure falls, breaks the surface, and the trip begins. */
   drop(done: () => void): void { this.mode = 'drop'; this.dropT = 0; this.dropDone = done; }
@@ -150,12 +152,12 @@ export class Stage {
     const t = this.time, wave = Math.sin(t * 0.9) * 0.1; this.boat(extra, 1.35 + (this.halfX - 3.7) * 0.4, SURF0 + 0.12 + wave, -7, 4.1);
     this.giantIn -= dt; if (!this.giant && this.giantIn <= 0) { const id = Math.random() < 0.5 ? 'megalodon' : 'spermwhale', dir = Math.random() < 0.5 ? 1 : -1, c = new Creature(this.zoo, id); this.scene.add(c.root); this.giant = { c, dir, x: -dir * (this.halfX * 1.5 + 9), y: -3.4 + Math.random() * 1.2 }; }
     const g = this.giant; if (g) { g.x += g.dir * dt * 1.5; g.c.yaw = g.dir > 0 ? -0.25 : -0.25; g.c.u.uFade.value = 5; g.c.pose(g.x, g.y + Math.sin(t * 0.4) * 0.3, -6.5, g.dir > 0 ? 0.03 : Math.PI - 0.03, 11, 0.6, dt); if (g.x * g.dir > this.halfX * 1.5 + 10) { g.c.dispose(); this.giant = null; this.giantIn = 5 + Math.random() * 5; } }
-    const l = this.lure; if (this.mode === 'title') { l.x = Math.sin(t * 0.8) * 0.14; l.y = SURF0 + 1.5 + Math.sin(t * 1.1) * 0.12; l.a = Math.sin(t * 0.8 + 0.6) * 0.12; }
-    else { this.dropT += dt; const p = this.dropT; l.y = p < 0.12 ? SURF0 + 1.5 + Math.sin((p / 0.12) * 1.57) * 0.5 : SURF0 + 2 - 34 * (p - 0.12) ** 2; l.x *= 0.95; l.a *= 0.9; if (l.y <= SURF0 - 0.1 && this.dropDone) { this.splash(l.x, SURF0, 0.55); this.fx.burst(P.bubble, l.x, SURF0 - 0.6, 0, 34, 4, 0.13, 1.4, undefined, 1, { ang: -1.57, cone: 1.8 }); this.shake = 0.35; const d = this.dropDone; this.dropDone = null; d(); } }
+    const l = this.lure; if (this.mode === 'title') l.y = SURF0 + 11;
+    else { this.dropT += dt; const p = this.dropT; l.y = SURF0 + 10 - 38 * p * p; l.a = Math.sin(p * 9) * 0.25; if (l.y <= SURF0 - 0.1 && this.dropDone) { this.splash(l.x, SURF0, 0.55); this.fx.burst(P.bubble, l.x, SURF0 - 0.6, 0, 34, 4, 0.13, 1.4, undefined, 1, { ang: -1.57, cone: 1.8 }); this.shake = 0.35; const d = this.dropDone; this.dropDone = null; d(); } }
     this.lurePiece(extra, l.x, l.y, 0, 1.15, l.a, -t * 0.7); this.line.update(dt, l.x * 0.3, this.camY + 9, 0, l.x, l.y + 0.5, 0, 0, 0, t, this.scroll);
   }
   private boat(extra: Piece[], x: number, y: number, z: number, s: number): void { extra.push({ kind: 'boat', x, y: y + s * 0.13, z, s, rx: Math.sin(this.time * 0.7) * 0.03, ry: -0.35, rz: Math.sin(this.time * 0.9) * 0.05, tint: [0.75, 0.2, 0.12], moss: 0, fade: 1 }); }
-  private lurePiece(extra: Piece[], x: number, y: number, z: number, s: number, rz: number, ry: number): void { extra.push({ kind: 'lure', x, y, z, s, rx: 0, ry, rz, tint: [1, 0.36, 0.1], moss: 0, fade: 1 }); }
+  private lurePiece(extra: Piece[], x: number, y: number, z: number, s: number, rz: number, ry: number): void { extra.push({ kind: 'lure', x, y, z, s, rx: 0, ry, rz, tint: this.lureTint, moss: 0, fade: 1 }); }
 
   private trip(r: Run, dt: number, sim: number, extra: Piece[]): void {
     const b = r.bait, fx = this.fx, t = this.time, rising = r.phase === 'rise', leaping = r.phase === 'leap' || (r.phase === 'over' && r.leapT > 0), sd = sim > 0 ? sim : dt * (r.phase === 'card' ? 0.12 : r.phase === 'snapped' ? 0.5 : 0.04);
@@ -193,7 +195,7 @@ export class Stage {
     const kd = r.depth > 330 ? 2 : -1, bm = this.bait ? this.bait.at(0.42, 0) : null;
     for (const f of r.small) { let a = Math.PI / 2 + (f.seed - 0.5) * 1.5 + Math.sin(t * 3 + f.seed * 40) * 0.25; if (bm) { const dx = f.x - bm.x, dyy = f.y - bm.y, d = Math.hypot(dx, dyy); if (d < 3.2) a += wrap(Math.atan2(dyy, dx) - a) * (1 - d / 3.2); } const kk = f.gold && kd < 0 ? 1 : kd < 0 ? f.k % 2 : kd, g = f.gold ? 1 : 0; for (let i = 0; i < (this.quality > 0 ? 3 : 2); i++) { const s2 = (f.seed * (i * 7.3 + 1) * 13.7) % 1, s3 = (f.seed * (i * 3.1 + 1) * 29.3) % 1; this.crowd.add(kk, f.x + (i ? (s2 - 0.5) * 0.62 : 0), f.y + (i ? (s3 - 0.5) * 0.62 : 0), (s2 - 0.5) * 1.3 - i * 0.3, 0.6 + s3 * 0.2, a + (s2 - 0.5) * 0.3, (s3 - 0.5) * 1.3, s2, g); } if (f.gold && Math.random() < dt * 0.9) fx.add(P.spark, f.x, f.y, 0.4, 0, 0, 0.16, 0.4, GOLD); }
     if (leaping || this.surfNow < 9) { const s = clamp(6.4 / metresPerUnit(r.tier), 0.42, 4.1); this.boat(extra, leaping ? -this.leapDir * (1.3 + s * 0.2) : 1.35, this.surfNow + 0.1 + (leaping ? Math.max(0, Math.sin(r.leapT * 2.6)) * 0.25 : 0), leaping ? -4.5 : -7, s); }
-    this.reticle(r, atk, dt);
+    this.reticle(r, atk, dt); this.breath.update(dt, r.vigor, (r.phase === 'dive' || r.phase === 'card') && r.tier > 0 && !r.lesson, b.x, b.y, t);
   }
   private hunter(r: Run, h: Hunter, c: Creature, active: boolean, deep: number, dt: number, sd: number): void {
     const lane = r.phase === 'rise' && h.st === 'wind' && h.t < LANE, sp = Math.hypot(h.vx, h.vy), wind = h.st === 'wind' ? 1 : h.st === 'lunge' ? 1.2 : 0, u = active ? r.untilBite(h) : 9;
@@ -221,7 +223,8 @@ export class Stage {
     const rush = r?.phase === 'rise' ? Math.min(1, r.riseSpeed() / 12) * (r.frenzy > 0 ? 1.35 : 0.85) : r?.attacker()?.st === 'lunge' ? 0.25 : 0; this.rush += (rush - this.rush) * ease(5, dt); this.frenzy += ((r && r.frenzy > 0 ? 1 : 0) - this.frenzy) * ease(4, dt);
     const cx = b ? b.x : 0, cy = b ? b.y : 0, f = this.toScreen(cx, cy); p.uFocus.value.set(f.x / this.W, 1 - f.y / this.H); water.uLampPos.value.set(cx, cy + 0.4, 2.6); water.uLampRange.value = 10.5;
     p.uTime.value = this.time; p.uSpeed.value = this.calm ? 0 : this.rush; p.uFlash.value = Math.min(0.9, this.flash) * (this.calm ? 0.3 : 1); p.uRed.value = this.red + (r && r.hp === 1 && r.phase !== 'leap' && r.phase !== 'over' ? 0.22 + 0.12 * Math.sin(this.time * 5) : 0); p.uAberr.value = this.aberr; p.uFrenzy.value = this.frenzy; p.uBloom.value = 0.5 + this.frenzy * 0.25; p.uDim.value = this.dim; p.uSat.value = r?.phase === 'snapped' ? 0.45 : 1.06;
-    const air = this.surfNow < this.camY; p.uWobble.value = air ? 0 : 0.0011; const pane = 21 * Math.tan((this.cam.fov * Math.PI) / 360) * (this.camZ / 24); p.uRayTop.value = this.surfNow > this.camY + 14 ? 9 : 0.5 + (this.surfNow - this.camY) / (2 * pane); this.post.step(dt); this.post.render(this.scene, this.cam);
-    if (this.snapshot) { const cb = this.snapshot; this.snapshot = null; cb(this.gl.domElement); }
+    const air = this.surfNow < this.camY; p.uWobble.value = air ? 0 : 0.0011; const pane = 21 * Math.tan((this.cam.fov * Math.PI) / 360) * (this.camZ / 24); p.uRayTop.value = this.surfNow > this.camY + 14 ? 9 : 0.5 + (this.surfNow - this.camY) / (2 * pane); this.post.step(dt);
+    if (this.snapshot) { const cb = this.snapshot, f0 = p.uFlash.value, line = this.line.mesh.visible; this.snapshot = null; p.uFlash.value = p.uRed.value = p.uAberr.value = 0; this.post.render(this.scene, this.cam); cb(this.gl.domElement); p.uFlash.value = f0; this.line.mesh.visible = line; } // the print is taken before the shutter whites the frame out
+    this.post.render(this.scene, this.cam);
   }
 }

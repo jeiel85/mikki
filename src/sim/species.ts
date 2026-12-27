@@ -52,7 +52,7 @@ export const SPECIES: readonly Species[] = [
 export const BY_ID: Record<string, Species> = Object.fromEntries(SPECIES.map((s) => [s.id, s]));
 
 /** Coins one landed fish of each tier is worth (index 0 is the bare lure). */
-export const VALUE = [0, 6, 14, 32, 72, 160, 360, 820, 1900] as const;
+export const VALUE = [0, 8, 16, 30, 52, 88, 150, 250, 420] as const;
 
 /** Metres of water one view unit stands for, per tier: the bigger the bait, the wider the view. */
 export const metresPerUnit = (tier: number): number => 0.9 * 1.5 ** tier;

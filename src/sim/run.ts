@@ -15,6 +15,7 @@ export const HOME_DIVE = 2.4;
 export const HOME_RISE = -2.2;
 
 /** Seconds around the instant the jaws meet. */
+export const OVER_PAY = 0.2;
 export const PERFECT = 0.06;
 export const GOOD_EARLY = 0.17;
 export const GOOD_LATE = 0.085;
@@ -46,7 +47,7 @@ export interface Hunter {
 export type DriftKind = 'jelly' | 'glow' | 'pearl' | 'chest';
 export interface Drift { id: number; kind: DriftKind; x: number; y: number; vx: number; r: number; age: number }
 export interface Small { x: number; y: number; vx: number; vy: number; k: number; gold: boolean; seed: number }
-export interface Landed { sp: string; tier: number; cm: number; kg: number; perfect: boolean; gold: boolean }
+export interface Landed { sp: string; tier: number; cm: number; kg: number; perfect: boolean; gold: boolean; over?: number }
 
 export type Ev =
   | { t: 'notice'; id: number; huge: boolean }
@@ -59,7 +60,7 @@ export type Ev =
   | { t: 'hurt'; hp: number; x: number; y: number; by: 'bite' | 'jelly' | 'shark' }
   | { t: 'shield'; left: number } | { t: 'mend'; hp: number }
   | { t: 'pick'; kind: DriftKind; x: number; y: number } | { t: 'zap'; x: number; y: number }
-  | { t: 'cards'; cards: Card[] } | { t: 'frenzy'; dur: number } | { t: 'frenzyEnd' } | { t: 'tired' }
+  | { t: 'cards'; cards: Card[] } | { t: 'frenzy'; dur: number } | { t: 'frenzyEnd' } | { t: 'tired' } | { t: 'top' }
   | { t: 'rise'; tier: number; depth: number } | { t: 'gulp'; n: number; combo: number; gold: boolean; x: number; y: number }
   | { t: 'comboEnd'; combo: number } | { t: 'lane'; id: number; x: number; dir: 1 | -1; y: number; dur: number }
   | { t: 'leap' } | { t: 'photo'; q: number } | { t: 'snap' } | { t: 'revive' } | { t: 'over' };
@@ -82,6 +83,8 @@ export class Run {
   safe = 0; stun = 0; frenzy = 0; slow = 1;
   pearls = 0; chests = 0; gulps = 0; combo = 0; bestCombo = 0; comboT = 0; gulpCoins = 0; rage = 0;
   riseT = 0; riseDur = 0; leapT = 0; photo = -1; revived = 0; grazes = 0; early = 0; bites = 0;
+  /** Catches made after the biggest size of this tide was reached: each pays more and makes the sea rougher. */
+  over = 0;
   events: Ev[] = [];
   private nextId = 1; private hunterIn = 1.1; private monsterIn = 8; private driftIn = 3; private waveIn = 0.4;
   private path = 0; private pathTo = 0; private cardAt = [2, 4, 6]; private wave = 0; private gulpNow = 0; private laneIn = 5;
@@ -182,17 +185,18 @@ export class Run {
   }
   windOf(h: Hunter, b: Beat): number { return (b.wind * (h.huge ? 1.35 : 1) * (this.lesson && this.tier < 2 ? 1.5 : 1)) / this.pace(); }
   lungeOf(b: Beat): number { return (b.lunge * (this.lesson && this.tier < 2 ? 1.35 : 1)) / this.pace(); }
-  payout(): { chain: number; multi: number; gulps: number; photo: number; pay: number; total: number; lost: boolean } {
+  payout(): { chain: number; multi: number; gulps: number; photo: number; pay: number; total: number; lost: boolean; chests: number } {
     const lost = this.hp <= 0;
     let chain = 0;
-    for (const c of this.chain) chain += VALUE[c.tier] * (c.gold ? 5 : 1);
-    const multi = 1 + this.perfects * 0.12;
+    for (const c of this.chain) chain += VALUE[c.tier] * (c.gold ? 5 : 1) * (1 + (c.over ?? 0) * OVER_PAY);
+    chain = Math.round(chain);
+    const multi = 1 + this.perfects * 0.06;
     const photo = lost ? 1 : 1 + (this.photo > 0 ? this.photo * 0.5 : 0);
-    const pay = this.tide.pay * this.mods.coin * (1 + this.gear.hold * 0.08);
-    const total = Math.round((chain * multi + this.gulpCoins + this.chests * (20 + this.deepest * 0.15)) * photo * pay * (lost ? 0.3 : 1));
-    return { chain, multi, gulps: Math.round(this.gulpCoins), photo, pay, total, lost };
+    const pay = this.tide.pay * this.mods.coin * (1 + this.gear.hold * 0.06);
+    const chests = this.chests * (20 + this.deepest * 0.15), total = Math.round((chain * multi + this.gulpCoins + chests) * photo * pay * (lost ? 0.3 : 1));
+    return { chain, multi, gulps: Math.round(this.gulpCoins), photo, pay, total, lost, chests: Math.round(chests) };
   }
-  jaw(): number { return (0.95 + this.tier * 0.035) * this.mods.jaw * (1 + this.gear.reel * 0.04) * (this.frenzy > 0 ? 1.45 : 1); }
+  jaw(): number { return (0.95 + this.tier * 0.035) * this.mods.jaw * (1 + this.gear.reel * 0.03) * (this.frenzy > 0 ? 1.45 : 1); }
 
   // ---- one step -------------------------------------------------------------------------------
   step(dt = DT): void {
@@ -221,8 +225,8 @@ export class Run {
     return 1;
   }
 
-  private pace(): number { return this.tide.speed * (1 + this.tier * 0.018); }
-  private windowMul(): number { return this.mods.windowMul * this.tide.window * (1 + this.gear.hook * 0.04) * (1 - this.tier * 0.036); }
+  private pace(): number { return this.tide.speed * (1 + this.tier * 0.018 + this.over * 0.055); }
+  private windowMul(): number { return this.mods.windowMul * this.tide.window * (1 + this.gear.hook * 0.03) * (1 - this.tier * 0.036); }
   private emit(e: Ev): void { this.events.push(e); }
 
   private applyZoom(dt: number): void {
@@ -262,7 +266,7 @@ export class Run {
     this.depth += v * dt * this.scale;
     this.deepest = Math.max(this.deepest, this.depth);
     if (this.tier > 0 && this.frenzy <= 0 && !this.lesson) {
-      this.vigor -= (dt * this.mods.drainMul * (1 + this.tier * 0.05)) / (12 * (1 + this.gear.scent * 0.05));
+      this.vigor -= (dt * this.mods.drainMul * (1 + this.tier * 0.05 + this.over * 0.16)) / (12 * (1 + this.gear.scent * 0.04));
       if (this.vigor <= 0) { this.vigor = 0; this.emit({ t: 'tired' }); this.startRise(); return; }
     }
     if (this.fight) this.wrestle(dt);
@@ -307,8 +311,8 @@ export class Run {
     const want = this.frenzy > 0 ? 3 : this.tide.pair && this.tier >= 2 ? 2 : this.tier >= 3 ? 2 : 1;
     this.hunterIn -= dt * (busy === 0 ? 1.9 : 1) * (this.frenzy > 0 ? 3 : 1);
     if (this.hunterIn <= 0 && busy < want && this.zoom < 0.15) {
-      const skip = this.tier >= 1 && this.tier + 2 <= TOP_TIER && this.rng.chance(this.mods.skip);
-      if (this.tier < TOP_TIER) this.addHunter(this.tier + (skip ? 2 : 1), false);
+      const skip = this.tier >= 1 && this.tier + 2 <= this.tide.top && this.rng.chance(this.mods.skip);
+      this.addHunter(Math.min(Math.max(this.tide.top, this.tier), this.tier + (skip ? 2 : 1)), false);
       this.hunterIn = this.rng.range(1.7, 3) / this.pace();
     }
     this.monsterIn -= dt;
@@ -343,7 +347,7 @@ export class Run {
     let beats = PATTERNS[this.lesson && this.tier < 2 ? 'plain' : sp.pattern];
     if (!this.tide.feints && this.tier < 3) beats = beats.filter((b) => !b.feint);
     const side = this.rng.sign();
-    const len = lenFor(tier, this.tier);
+    const len = lenFor(Math.max(tier, this.tier + (huge ? 1.9 : 0.62)), this.tier);
     const fromBelow = this.rng.chance(huge ? 0.35 : 0.45);
     const x = fromBelow ? this.rng.range(-2.6, 2.6) : side * (this.viewHalfX + len * 0.1 + 0.3);
     const y = fromBelow ? -VIEW_H / 2 - 0.4 : this.rng.range(huge ? -6.5 : -6, huge ? -2.5 : 0);
@@ -497,7 +501,7 @@ export class Run {
     this.tier = h.tier;
     const roll = this.rng.next();
     const cm = s.cm[0] * 0.86 + (s.cm[1] - s.cm[0] * 0.86) * Math.min(1, roll ** 2.2 + (perfect ? 0.12 : 0));
-    this.chain.push({ sp: h.sp, tier: h.tier, cm: Math.round(cm * 10) / 10, kg: weightAt(s, cm), perfect, gold: h.gold });
+    this.chain.push({ sp: h.sp, tier: h.tier, cm: Math.round(cm * 10) / 10, kg: weightAt(s, cm), perfect, gold: h.gold, over: h.tier === from ? ++this.over : 0 });
     this.vigor = 1;
     this.safe = 0.9;
     if (perfect) {
@@ -515,14 +519,15 @@ export class Run {
     for (const o of this.hunters) { o.st = 'flee'; o.t = 0; }
     this.emit({ t: 'hook', id: h.id, sp: h.sp, tier: h.tier, perfect, streak: this.streak, gold: h.gold, skip: h.tier - from, x: h.x, y: h.y });
     this.hunterIn = this.rng.range(1.8, 2.9); this.monsterIn = Math.max(this.monsterIn, 3);
-    if (this.streak > 0 && this.streak % 3 === 0 && this.tier < TOP_TIER) {
+    if (this.streak > 0 && this.streak % 3 === 0) {
       this.frenzy = 5 + this.mods.frenzy;
       this.emit({ t: 'frenzy', dur: this.frenzy });
     }
-    if (this.tier >= TOP_TIER) { this.startRise(); return; }
-    if (this.cardAt.length && this.tier >= this.cardAt[0] && !this.lesson) {
+    if (this.tier >= this.tide.top && from < this.tide.top) this.emit({ t: 'top' });
+    const due = this.over > 0 ? this.over % 3 === 0 : this.cardAt.length > 0 && this.tier >= this.cardAt[0];
+    if (due && !this.lesson) {
       this.cardAt = this.cardAt.filter((c) => c > this.tier);
-      this.offer = deal(this.rng, this.cards);
+      this.offer = deal(this.rng, this.cards); if (this.offer.length < 3) return;
       this.phase = 'card';
       this.emit({ t: 'cards', cards: this.offer });
     }

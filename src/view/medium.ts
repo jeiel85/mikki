@@ -80,6 +80,7 @@ vec3 around(vec3 r){ float k = r.y*.5+.5; return mix(uFogDown*.7, uFogUp*1.15, s
 /** Plain lit surfaces: rock, coral, wood, bone. */
 export const SHADE = /* glsl */ `
 vec3 shade(vec3 alb, vec3 N, vec3 w, float rough, float ao, float thin, float extra){
+  if(uSurf < 100. && w.y > uSurf + waveY(w.xz) + .02){ vec3 p = mix(cameraPosition, w, clamp((cameraPosition.z - uFront)/max(cameraPosition.z - w.z, .01), 0., 1.)); if(p.y < uSurf + waveY(p.xz)) discard; } // from below, the surface is a mirror: nothing above it shows
   vec3 V = normalize(cameraPosition - w); float cau = sunCaustic(w), nl = dot(N, uSunDir), dif = pow(max(nl*.72 + .28, 0.), 1.35);
   vec3 sun = uSunCol*uSun*(.8 + cau*1.25*smoothstep(-.1, .7, N.y + .25)); vec3 amb = mix(uFogDown*.5, uFogUp*.95, smoothstep(-1., 1., N.y)); amb = mix(amb, vec3(dot(amb, vec3(.3,.6,.1))), .3)*.75;
   vec3 dl = uLampPos - w; float ld = length(dl); vec3 Ll = dl/ld; vec3 lamp = uLampCol*pow(max(1. - ld/uLampRange, 0.), 2.)*2.4;

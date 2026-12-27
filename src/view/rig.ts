@@ -37,6 +37,19 @@ export class Jaws {
   }
 }
 
+/** How much breath the bait has left: an arc around it that empties from the top. */
+export class Breath {
+  readonly mesh: THREE.Mesh; readonly u = { uK: { value: 1 }, uA: { value: 0 }, uCol: { value: new THREE.Color(1, 1, 1) } };
+  constructor() {
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, depthTest: false, vertexShader: 'varying vec2 q; void main(){ q = position.xy; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
+      fragmentShader: `varying vec2 q; uniform float uK, uA; uniform vec3 uCol; void main(){ float r = length(q), px = fwidth(r), t = atan(q.x, q.y)/6.2832; if(t < 0.) t += 1.; float band = smoothstep(.05 + px, .05 - px, abs(r - 1.7)), pale = smoothstep(.016 + px, .016 - px, abs(r - 1.7)); float on = step(t, uK); float a = max(band*on, pale*.38); if(a*uA < .004) discard; gl_FragColor = vec4(mix(vec3(.9), uCol, on), a*uA); }` }));
+    this.mesh.renderOrder = 29; this.mesh.frustumCulled = false; this.mesh.visible = false;
+  }
+  update(dt: number, k: number, show: boolean, x: number, y: number, time: number): void {
+    const low = k < 0.34, want = show ? (low ? 0.8 + 0.2 * Math.sin(time * 11) : k > 0.96 ? 0 : 0.62) : 0; this.u.uA.value += (want - this.u.uA.value) * (1 - Math.exp(-10 * dt)); this.u.uK.value += (k - this.u.uK.value) * (1 - Math.exp(-14 * dt)); this.u.uCol.value.setRGB(1, low ? 0.33 : 0.95, low ? 0.1 : 0.86); this.mesh.position.set(x, y, 1.2); this.mesh.scale.setScalar(low ? 1 + 0.03 * Math.sin(time * 11) : 1); this.mesh.visible = this.u.uA.value > 0.01;
+  }
+}
+
 /** Jellyfish: bell, frill and arms in one instanced mesh. */
 export class Jellies {
   readonly mesh: THREE.Mesh; private g = new THREE.InstancedBufferGeometry(); private a = new Float32Array(24 * 4); private n = 0;

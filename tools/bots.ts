@@ -6,9 +6,9 @@ import { noGear, type Gear } from '../src/sim/gear.ts';
 export interface Bot { name: string; sigma: number; bias: number; dodge: number; greed: (r: Run) => boolean; steer: number; blind?: boolean }
 export const BOTS: Record<string, Bot> = {
   mash: { name: 'mash', sigma: 0, bias: 0, dodge: 0, greed: () => true, steer: 0, blind: true },
-  novice: { name: 'novice', sigma: 0.14, bias: 0.02, dodge: 0.45, greed: (r) => r.hp > 1, steer: 0.45 },
-  okay: { name: 'okay', sigma: 0.085, bias: 0.01, dodge: 0.78, greed: (r) => r.hp > 1 || r.tier < 3, steer: 0.75 },
-  skilled: { name: 'skilled', sigma: 0.042, bias: 0, dodge: 0.95, greed: () => true, steer: 1 },
+  novice: { name: 'novice', sigma: 0.14, bias: 0.02, dodge: 0.45, greed: (r) => r.hp > 1 && r.over < 1, steer: 0.45 },
+  okay: { name: 'okay', sigma: 0.085, bias: 0.01, dodge: 0.78, greed: (r) => (r.hp > 1 || r.tier < 3) && r.over < 3, steer: 0.75 },
+  skilled: { name: 'skilled', sigma: 0.042, bias: 0, dodge: 0.95, greed: (r) => r.over < 7 && (r.hp > 1 || r.over < 2), steer: 1 },
 };
 
 /** A bot as a function that is called once before every step. */
