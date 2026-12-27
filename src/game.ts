@@ -15,7 +15,7 @@ const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
 
 /** Ties the rules, the picture, the sound and the menus together. */
 export class Game {
-  readonly store: Store; readonly stage: Stage; readonly sound = new Sound(); private ui: HTMLElement; private pages: Pages; private state: State = 'title'; private run: Run | null = null; private hud: Hud | null = null; private title: HTMLElement | null = null; private over: HTMLElement | null = null; private paused = false; private lesson = false;
+  readonly store: Store; readonly stage: Stage; readonly sound = new Sound(); private ui: HTMLElement; private pages: Pages; private state: State = 'title'; private run: Run | null = null; private hud: Hud | null = null; private title: HTMLElement | null = null; private over: HTMLElement | null = null; /** The pause page. It has its own place because it can open over a sheet that must still be there afterwards. */ private menu: HTMLElement | null = null; /** An advert is up: the app is hidden, but the trip is waiting for it and is not paused. */ private watching = false; private paused = false; private lesson = false;
   private acc = 0; private hold = 0; private slow = 0; private slowTo = 1; private last = 0; private aim = { x: 0, y: HOME_DIVE, px: 0, py: 0, down: false, t: 0, moved: 0, mouse: false }; private keys = new Set<string>(); private moved = 0; private print: HTMLCanvasElement | null = null; private tellUntil = 0; private clock = 0; private frames: number[] = []; private squeeze = 1; private overIn = 0; private beat = 0; private chainN = 0; private riseTold = false; private sheetFor = '';
 
   constructor(ui: HTMLElement, canvas: HTMLCanvasElement) {
@@ -32,7 +32,7 @@ export class Game {
   private settings(): void {
     const s = this.store.s.settings; this.sound.volumes(s.sound, s.music); this.stage.calm = s.calm; this.stage.lureTint = LURES[this.store.s.lure].tint; const lowMem = ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4, q = s.quality >= 0 ? s.quality : lowMem ? 1 : 2; if (q !== this.stage.quality) { this.stage.quality = q; this.squeeze = 1; this.frames.length = 0; this.fit(); }
   }
-  private fit(): void { this.stage.resize(innerWidth, innerHeight, Math.max(0.6, devicePixelRatio * this.squeeze)); if (this.run) this.run.viewHalfX = this.half; }
+  private fit(): void { if (!innerWidth || !innerHeight) return; this.stage.resize(innerWidth, innerHeight, Math.max(0.6, devicePixelRatio * this.squeeze)); if (this.run) this.run.viewHalfX = this.half; }
   private get half(): number { return Math.max(3.6, Math.min(10, this.stage.halfX)); }
   private listen(): void {
     addEventListener('resize', () => this.fit()); for (const t of ['touchmove', 'gesturestart']) document.addEventListener(t, (e) => { if (!(e.target as HTMLElement).closest('.body')) e.preventDefault(); }, { passive: false }); document.addEventListener('visibilitychange', () => { if (document.hidden) { this.sound.sleep(true); if (this.state === 'play') this.pause(); } else { this.sound.sleep(false); this.last = performance.now(); } }); addEventListener('contextmenu', (e) => e.preventDefault());
@@ -65,7 +65,7 @@ export class Game {
       button('cast.big', t('cast'), () => this.cast()), h('div.tabs', null, tab('gear', 'rod', s.runs > 0 && this.store.canUpgrade()), tab('album', 'book'), tab('jobs', 'list'), tab('trap', 'trap', s.runs > 0 && this.store.trapReady() >= 1), shop.offers.length || s.noAds ? tab('shop', 'cart') : null)));
     if (old) { el.style.animation = 'none'; (el.querySelector('.name') as HTMLElement).style.animationDelay = `-${(performance.now() % 6000) / 1000}s`; old.replaceWith(el); } else this.ui.append(el); this.title = el;
   }
-  home(): void { this.over?.remove(); this.over = null; this.sheetFor = ''; this.hud?.el.remove(); this.hud = null; this.run = null; this.state = 'title'; this.paused = false; this.stage.toTitle(); this.sound.muffle(0); this.drawTitle(); }
+  home(): void { this.over?.remove(); this.over = null; this.menu?.remove(); this.menu = null; this.sheetFor = ''; this.hud?.el.remove(); this.hud = null; this.run = null; this.state = 'title'; this.paused = false; this.stage.toTitle(); this.sound.muffle(0); this.drawTitle(); }
 
   // ---- a trip ---------------------------------------------------------------------------------
   cast(): void {
@@ -78,10 +78,10 @@ export class Game {
   }
   private reel(): void { this.run?.reel(); this.drain(); }
   private pause(): void {
-    if (this.state !== 'play' || this.paused || !this.run || this.run.phase === 'over') return; this.paused = true; this.sound.play('back'); this.sound.muffle(0.8); this.keys.clear(); this.aim.down = false;
-    this.over = h('div.page', { role: 'dialog' }, h('div.col', null, h('header', null, h('h2', null, t('pause')), button('x', icon('x'), () => this.resume(), { 'aria-label': t('resume') })), h('div.body', null, h('div.row', null, button('tx', h('b', null, t('how')), () => this.pages.show('how')), icon('right')), h('div.row', null, button('tx', h('b', null, t('settings')), () => this.pages.show('settings')), icon('right')), h('div.row', null, button('tx', [h('b', null, t('quit')), h('small', null, t('quitDo'))], () => this.home()), icon('right'))), button('cast.big', t('resume'), () => this.resume()))); this.ui.append(this.over);
+    if (this.state !== 'play' || this.paused || this.watching || !this.run || this.run.phase === 'over') return; this.paused = true; this.sound.play('back'); this.sound.muffle(0.8); this.keys.clear(); this.aim.down = false;
+    this.menu = h('div.page', { role: 'dialog' }, h('div.col', null, h('header', null, h('h2', null, t('pause')), button('x', icon('x'), () => this.resume(), { 'aria-label': t('resume') })), h('div.body', null, h('div.row', null, button('tx', h('b', null, t('how')), () => this.pages.show('how')), icon('right')), h('div.row', null, button('tx', h('b', null, t('settings')), () => this.pages.show('settings')), icon('right')), h('div.row', null, button('tx', [h('b', null, t('quit')), h('small', null, t('quitDo'))], () => this.home()), icon('right'))), button('cast.big', t('resume'), () => this.resume()))); this.ui.append(this.menu);
   }
-  private resume(): void { if (!this.paused) return; this.over?.remove(); this.over = null; this.paused = false; this.sound.muffle(0); this.last = performance.now(); }
+  private resume(): void { if (!this.paused) return; this.menu?.remove(); this.menu = null; this.paused = false; this.sound.muffle(this.sheetFor ? 0.6 : 0); this.last = performance.now(); }
 
   private drain(): void { const r = this.run; if (!r) return; for (const e of r.events.splice(0)) { this.stage.on(e); this.react(r, e); } }
   private react(r: Run, e: Ev): void {
@@ -134,7 +134,7 @@ export class Game {
   private canBonus(): boolean { return (this.store.s.noAds || adverts.can) && this.store.bonusLeft() > 0; }
   /** An advert, or nothing at all for people who bought adverts out. True only when it was earned. */
   private async bonus(): Promise<boolean> {
-    if (this.store.bonusLeft() <= 0) { this.toast(t('capped')); return false; } if (!this.store.s.noAds) { this.sound.sleep(true); const ok = await adverts.watch(); this.sound.sleep(false); this.last = performance.now(); if (!ok) { this.toast(t('adFail')); return false; } } this.store.useBonus(); return true;
+    if (this.watching) return false; if (this.store.bonusLeft() <= 0) { this.toast(t('capped')); return false; } if (!this.store.s.noAds) { this.watching = true; this.sound.sleep(true); const ok = await adverts.watch(); this.watching = false; this.sound.sleep(false); this.last = performance.now(); if (!ok) { this.toast(t('adFail')); return false; } } this.store.useBonus(); return true;
   }
   private closeSheet(): void { this.over?.remove(); this.over = null; this.sheetFor = ''; this.sound.muffle(0); }
   private cards(): void {
@@ -184,7 +184,7 @@ export class Game {
   }
   /** Automatic graphics: when frames keep coming late, draw fewer pixels. */
   private pace(raw: number): void {
-    if (this.store.s.settings.quality >= 0 || raw > 0.25) return; const f = this.frames; f.push(raw); if (f.length < 100) return; f.sort((a, b) => a - b); const mid = f[50]; f.length = 0; if (mid < 0.0215) return;
+    if (this.store.s.settings.quality >= 0 || raw > 0.25) return; const f = this.frames; f.push(raw); if (f.length < 100) return; f.sort((a, b) => a - b); const mid = f[50], slow = f[86]; f.length = 0; if (mid < 0.0215 && slow < 0.027) return;
     if (this.stage.quality > 0) this.stage.quality--; else if (this.squeeze > 0.62) this.squeeze *= 0.84; else return; this.fit();
   }
 }

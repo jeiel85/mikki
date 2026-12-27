@@ -52,7 +52,7 @@ class AdsPlugin : Plugin() {
         if (!up || asking || gift != null) return; asking = true
         RewardedAd.load(AdRequest.Builder(ADS_REWARD).build(), object : AdLoadCallback<RewardedAd> {
             override fun onAdLoaded(ad: RewardedAd) = ui { asking = false; gift = ad; state() }
-            override fun onAdFailedToLoad(adError: LoadAdError) = ui { asking = false; state(); bridge.webView.postDelayed({ fetch() }, AGAIN_MS) }
+            override fun onAdFailedToLoad(adError: LoadAdError) = ui { android.util.Log.w("MikkiAds", "not loaded: ${adError.message}"); asking = false; state(); bridge.webView.postDelayed({ fetch() }, AGAIN_MS) }
         })
     }
 
@@ -61,7 +61,7 @@ class AdsPlugin : Plugin() {
         val ad = gift; if (ad == null) { call.resolve(JSObject().put("earned", false)); fetch(); return@ui }
         gift = null; state(); var earned = false; var closed = false
         fun close() = ui { if (!closed) { closed = true; call.resolve(JSObject().put("earned", earned)); fetch() } }
-        ad.adEventCallback = object : RewardedAdEventCallback { override fun onAdDismissedFullScreenContent() = close(); override fun onAdFailedToShowFullScreenContent(fullScreenContentError: FullScreenContentError) = close() }
+        ad.adEventCallback = object : RewardedAdEventCallback { override fun onAdDismissedFullScreenContent() = close(); override fun onAdFailedToShowFullScreenContent(fullScreenContentError: FullScreenContentError) { android.util.Log.w("MikkiAds", "not shown: ${fullScreenContentError.message}"); close() } }
         ad.show(activity, OnUserEarnedRewardListener { ui { earned = true } })
     }
 

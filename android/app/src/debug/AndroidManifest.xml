@@ -3,5 +3,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <application>
         <activity android:name=".MainActivity" android:showWhenLocked="true" android:turnScreenOn="true" tools:node="merge" />
+        <activity android:name="com.google.android.libraries.ads.mobile.sdk.common.AdActivity" android:showWhenLocked="true" tools:node="merge" />
     </application>
 </manifest>

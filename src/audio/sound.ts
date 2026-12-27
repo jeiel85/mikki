@@ -4,6 +4,9 @@ const FX = ['tap', 'back', 'reelin', 'cast', 'plop', 'notice', 'lunge1', 'lunge2
 export type Fx = (typeof FX)[number];
 export type Layer = 'm_title' | 'm_dive' | 'm_drums' | 'm_abyss' | 'm_rise' | 'a_sea' | 'a_deep';
 
+/** Blends the end of a loop into what comes before its start, so the jump back cannot be heard. */
+export function seam(ch: Float32Array, start: number, end: number, w: number): void { for (let i = 1; i <= w; i++) { const k = 1 - (i - 1) / w; if (end - i < ch.length && start - i >= 0) ch[end - i] = ch[end - i] * (1 - k) + ch[start - i] * k; } }
+
 export class Sound {
   private ac: AudioContext | null = null; private out!: GainNode; private fx!: GainNode; private music!: GainNode; private duck!: GainNode; private wet!: BiquadFilterNode; private buf = new Map<string, AudioBuffer>(); private layers = new Map<string, GainNode>(); private want: Partial<Record<Layer, number>> = {}; private last = new Map<string, number>(); private vol = { sound: 0.9, music: 0.7 }; private base: string; private loading = false; private asleep = false; private raw = new Map<string, Promise<ArrayBuffer>>();
   constructor(base = 'snd/') { this.base = base; }
@@ -18,7 +21,7 @@ export class Sound {
     this.fx = ac.createGain(); this.fx.connect(this.out); this.wet = ac.createBiquadFilter(); this.wet.type = 'lowpass'; this.wet.frequency.value = 16000; this.duck = ac.createGain(); this.music = ac.createGain(); this.music.connect(this.wet).connect(this.duck).connect(this.out); this.volumes(this.vol.sound, this.vol.music); void this.load();
   }
   private async load(): Promise<void> {
-    if (this.loading) return; this.loading = true; const get = async (n: string) => { try { this.buf.set(n, await this.ac!.decodeAudioData(await this.fetch(n))); this.raw.delete(n); } catch (e) { console.warn('sound', n, e); } };
+    if (this.loading) return; this.loading = true; const get = async (n: string) => { try { const b = await this.ac!.decodeAudioData(await this.fetch(n)), len = LOOPS[n]; if (len) for (let c = 0; c < b.numberOfChannels; c++) seam(b.getChannelData(c), Math.round(PRE * b.sampleRate), Math.round((PRE + len) * b.sampleRate), Math.round(0.06 * b.sampleRate)); this.buf.set(n, b); this.raw.delete(n); } catch (e) { console.warn('sound', n, e); } };
     await Promise.all(['tap', 'cast', 'plop', 'chomp1', 'perfect', 'good', 'lunge1', 'a_sea', 'm_title'].map(get)); this.apply(); await Promise.all([...FX, ...Object.keys(LOOPS)].filter((n) => !this.buf.has(n)).map(get)); this.apply();
   }
   volumes(sound: number, music: number): void { this.vol = { sound, music }; if (!this.ac) return; this.fx.gain.value = sound * sound * 0.9; this.music.gain.value = music * music * 0.62; }

@@ -1,6 +1,6 @@
 # 미끼
 
-잡은 물고기가 다음 미끼가 되는 낚시 액션 게임입니다. 전갱이로 시작해 먹이사슬을 거슬러 오르고, 지치기 전에 감아올리며, 올라오는 길에 물고기 떼를 삼킨 뒤 수면 위로 뛰어오르는 순간을 찍습니다. 한 판은 30초에서 1분 남짓입니다.
+잡은 물고기가 다음 미끼가 되는 낚시 액션 게임입니다. 전갱이로 시작해 먹이사슬을 거슬러 오르고, 지치기 전에 감아올리며, 올라오는 길에 물고기 떼를 삼킨 뒤 수면 위로 뛰어오르는 순간을 찍습니다. 한 판은 처음에 30~45초, 물때가 오르면 1분 30초쯤입니다.
 
 ![미끼](art/store/feature-1024x500.png)
 
@@ -40,12 +40,16 @@ npm run build      # dist/
 npm run android    # 빌드해서 안드로이드 프로젝트에 넣기 → android/gradlew assembleDebug
 ```
 
+안드로이드 빌드에는 JDK 21이 필요합니다(Capacitor 8). 출시용 빌드는 서명 정보가 없으면 멈춥니다.
+
 ### 재는 도구와 그림 도구
 
 ```
 node tools/bots.ts                  # 실력별 봇의 한 판 (크기·수입·시간)
 node tools/career.ts 80 okay        # 여러 판에 걸친 성장 속도
 node tools/play.mjs out 412x892 ... # 실제 게임을 몰아 화면 찍기 (개발 서버 필요)
+node tools/flows.mjs                 # 멈춤·광고가 창과 겹칠 때 게임이 얼지 않는지 (개발 서버 필요)
+node tools/device.mjs <시리얼> out  # 안드로이드 기기에서 봇으로 한 판 돌려 프레임 재기 (npx vite build --mode probe 로 만든 앱)
 python tools/art/fish_paint.py      # 물고기 피부
 python tools/audio/make.py          # 효과음과 음악
 python tools/font/subset.py         # 화면에 쓰는 글자만 남긴 글꼴 (문구를 바꾸면 다시 돌립니다)
