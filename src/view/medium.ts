@@ -56,6 +56,8 @@ float waveY(vec2 p){
   float t = uTime; p *= 1.;
   return uWave*(.34*sin(p.x*.42 + t*.9 + p.y*.18) + .2*sin(p.x*.23 - t*.62 + p.y*.5) + .1*sin(p.x*1.15 + t*1.5 - p.y*.7) + .045*sin(p.x*2.6 - t*2.3 + p.y*1.9));
 }
+/** The surface hides what is on its other side: from below it is a mirror, from above it is bright water. */
+bool beyond(vec3 w){ if(uSurf > 99.) return false; float over = w.y - uSurf - waveY(w.xz); if(abs(over) < .02) return false; vec3 p = mix(cameraPosition, w, clamp((cameraPosition.z - uFront)/max(cameraPosition.z - w.z, .01), 0., 1.)); return (p.y - uSurf - waveY(p.xz))*over < 0.; }
 vec3 waterAt(float y){ float k = smoothstep(-12., 12., y); return mix(uFogDown, uFogUp, k*k*.55 + k*.45) + vec3(1., .22, .04)*uHeat*.05*smoothstep(-2., -10., y); }
 /** Light lost and gained on the way from the front pane of the water to the eye. */
 vec3 throughWater(vec3 c, vec3 w, float extra){
@@ -80,7 +82,7 @@ vec3 around(vec3 r){ float k = r.y*.5+.5; return mix(uFogDown*.7, uFogUp*1.15, s
 /** Plain lit surfaces: rock, coral, wood, bone. */
 export const SHADE = /* glsl */ `
 vec3 shade(vec3 alb, vec3 N, vec3 w, float rough, float ao, float thin, float extra){
-  if(uSurf < 100. && w.y > uSurf + waveY(w.xz) + .02){ vec3 p = mix(cameraPosition, w, clamp((cameraPosition.z - uFront)/max(cameraPosition.z - w.z, .01), 0., 1.)); if(p.y < uSurf + waveY(p.xz)) discard; } // from below, the surface is a mirror: nothing above it shows
+  if(beyond(w)) discard;
   vec3 V = normalize(cameraPosition - w); float cau = sunCaustic(w), nl = dot(N, uSunDir), dif = pow(max(nl*.72 + .28, 0.), 1.35);
   vec3 sun = uSunCol*uSun*(.8 + cau*1.25*smoothstep(-.1, .7, N.y + .25)); vec3 amb = mix(uFogDown*.5, uFogUp*.95, smoothstep(-1., 1., N.y)); amb = mix(amb, vec3(dot(amb, vec3(.3,.6,.1))), .3)*.75;
   vec3 dl = uLampPos - w; float ld = length(dl); vec3 Ll = dl/ld; vec3 lamp = uLampCol*pow(max(1. - ld/uLampRange, 0.), 2.)*2.4;

@@ -59,7 +59,7 @@ python tools/font/subset.py         # 화면에 쓰는 글자만 남긴 글꼴 (
 
 ## 문서
 
-[결정 기록](docs/DECISIONS.md) · [수익 구조](docs/MONETIZATION.md) · [미술 기준](art/STYLE.md) · [남은 일](BACKLOG.md)
+[결정 기록](docs/DECISIONS.md) · [수익 구조](docs/MONETIZATION.md) · [Play 출시](docs/PLAY_RELEASE.md) · [미술 기준](art/STYLE.md) · [남은 일](BACKLOG.md)
 
 ## 라이선스
 

@@ -42,7 +42,7 @@ uniform float uGold;
 uniform float uHasGlow, uSilver, uGlow, uEyeLit, uFlash, uBlackEye, uFade, uAlpha, uPulse, uWarn; uniform vec3 uGlowCol, uEyeCol, uEyeLitCol;
 varying vec3 vN, vW, vTx, vTy; varying vec2 vUv; varying vec4 vFx;
 void main(){
-  vec3 V = normalize(cameraPosition - vW), N = normalize(vN); if(!gl_FrontFacing) N = -N;
+  if(beyond(vW)) discard; vec3 V = normalize(cameraPosition - vW), N = normalize(vN); if(!gl_FrontFacing) N = -N;
   float kind = vFx.y, ao = vFx.w, rough = .4, thin = 0., metal = 0.; vec3 alb, emit = vec3(0.);
   if(kind < .5 || kind > 3.5 && kind < 4.5){
     vec4 t = texture2D(uMap, vUv); if(t.a < .42) discard; alb = t.rgb; vec3 m = texture2D(uNor, vUv).rgb; vec2 d = m.xy*2. - 1.;

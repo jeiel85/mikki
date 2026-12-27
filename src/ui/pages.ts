@@ -9,7 +9,8 @@ import { button, fish, h, icon, money } from './kit.ts';
 
 export interface PageHost { store: Store; sound: Sound; toast(s: string): void; refresh(): void; applySettings(): void; bonus(): Promise<boolean>; canBonus(): boolean; buy(id: string): Promise<void>; restore(): Promise<void> }
 export type PageId = 'gear' | 'album' | 'jobs' | 'trap' | 'shop' | 'settings' | 'how' | 'credits';
-export const PRIVACY = 'https://jeiel85.github.io/crossy-fish/privacy.html';
+/** The app's own policy page; the web version carries its own copy. */
+export const PRIVACY = native ? 'https://jeiel85.github.io/mikki/privacy.html' : './privacy.html';
 
 export function jobText(j: Job): string { if (j.id.startsWith('sp:')) return t('j_sp', name(BY_ID[j.id.slice(3)])); return t(`j_${j.id}` as Key, n(j.goal)); }
 
