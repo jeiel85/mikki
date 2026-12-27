@@ -9,6 +9,7 @@ yarn-error.log*
 recordings/
 
 screenshots/
+!store/screenshots/
 
 .keystore/
 *.jks
