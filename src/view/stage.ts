@@ -35,6 +35,11 @@ export class Stage {
     this.zoo = new Zoo(fish, `${base}fish/`); this.crowd = new Crowd(this.zoo, 900); this.props = new Props(props); this.scene.add(this.crowd.group, this.props.group);
     await Promise.all(['damsel', 'scad', 'megalodon', 'spermwhale'].map((s) => this.zoo.skin(s))); this.toTitle();
   }
+  /** Builds every shader while the logo is up, off the main thread where the browser can, so nothing stutters in play. */
+  async warm(): Promise<void> {
+    const c = new Creature(this.zoo, 'damsel'), extra: Piece[] = []; this.scene.add(c.root); this.boat(extra, 0, 99, -7, 1); this.props.draw(extra);
+    await this.gl.compileAsync(this.scene, this.cam); const hidden = [this.jaws.mesh, this.breath.mesh, this.jellies.mesh].filter((m) => !m.visible); for (const m of hidden) m.visible = true; this.frame(0.016, 0); for (const m of hidden) m.visible = false; c.dispose();
+  }
   resize(w: number, h: number, dpr: number): void {
     const cap = [1, 1.35, 1.75, 2][this.quality] ?? 2, r = Math.min(dpr, cap); this.post.samples = this.quality >= 2 ? 4 : this.quality === 1 ? 2 : 0; this.gl.setPixelRatio(r); this.gl.setSize(w, h, false); this.W = w; this.H = h; this.post.resize(Math.round(w * r), Math.round(h * r));
     this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.halfX = (8 * w) / h; this.fx.budget = [0.45, 0.7, 1, 1][this.quality] ?? 1; const m = this.fx.motes.material as THREE.ShaderMaterial; m.uniforms.uHalfX.value = this.halfX; m.uniforms.uPx.value = (h * r) / 16;

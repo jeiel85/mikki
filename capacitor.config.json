@@ -1,0 +1,8 @@
+{
+  "appId": "com.jeiel85.mikki",
+  "appName": "미끼",
+  "webDir": "dist",
+  "loggingBehavior": "debug",
+  "android": { "backgroundColor": "#06131f" },
+  "plugins": { "SystemBars": { "hidden": true, "initialViewportFitValueHint": "cover" } }
+}

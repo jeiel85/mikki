@@ -9,3 +9,7 @@ yarn-error.log*
 recordings/
 
 screenshots/
+
+.keystore/
+*.jks
+*.keystore

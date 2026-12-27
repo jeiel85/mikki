@@ -5,8 +5,11 @@ export type Fx = (typeof FX)[number];
 export type Layer = 'm_title' | 'm_dive' | 'm_drums' | 'm_abyss' | 'm_rise' | 'a_sea' | 'a_deep';
 
 export class Sound {
-  private ac: AudioContext | null = null; private out!: GainNode; private fx!: GainNode; private music!: GainNode; private duck!: GainNode; private wet!: BiquadFilterNode; private buf = new Map<string, AudioBuffer>(); private layers = new Map<string, GainNode>(); private want: Partial<Record<Layer, number>> = {}; private last = new Map<string, number>(); private vol = { sound: 0.9, music: 0.7 }; private base: string; private loading = false; private asleep = false;
+  private ac: AudioContext | null = null; private out!: GainNode; private fx!: GainNode; private music!: GainNode; private duck!: GainNode; private wet!: BiquadFilterNode; private buf = new Map<string, AudioBuffer>(); private layers = new Map<string, GainNode>(); private want: Partial<Record<Layer, number>> = {}; private last = new Map<string, number>(); private vol = { sound: 0.9, music: 0.7 }; private base: string; private loading = false; private asleep = false; private raw = new Map<string, Promise<ArrayBuffer>>();
   constructor(base = 'snd/') { this.base = base; }
+  private fetch(n: string): Promise<ArrayBuffer> { let p = this.raw.get(n); if (!p) { p = fetch(`${this.base}${n}.m4a`).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); }); p.catch(() => this.raw.delete(n)); this.raw.set(n, p); } return p; }
+  /** Gets the files while the title is up, so the first touch already makes a sound. */
+  prefetch(): void { for (const n of [...FX, ...Object.keys(LOOPS)]) void this.fetch(n); }
   /** Browsers only allow sound after a touch. */
   wake(): void {
     if (this.ac) { if (this.ac.state !== 'running' && !this.asleep) void this.ac.resume(); return; }
@@ -15,7 +18,7 @@ export class Sound {
     this.fx = ac.createGain(); this.fx.connect(this.out); this.wet = ac.createBiquadFilter(); this.wet.type = 'lowpass'; this.wet.frequency.value = 16000; this.duck = ac.createGain(); this.music = ac.createGain(); this.music.connect(this.wet).connect(this.duck).connect(this.out); this.volumes(this.vol.sound, this.vol.music); void this.load();
   }
   private async load(): Promise<void> {
-    if (this.loading) return; this.loading = true; const get = async (n: string) => { try { const r = await fetch(`${this.base}${n}.m4a`); if (!r.ok) throw new Error(String(r.status)); this.buf.set(n, await this.ac!.decodeAudioData(await r.arrayBuffer())); } catch (e) { console.warn('sound', n, e); } };
+    if (this.loading) return; this.loading = true; const get = async (n: string) => { try { this.buf.set(n, await this.ac!.decodeAudioData(await this.fetch(n))); this.raw.delete(n); } catch (e) { console.warn('sound', n, e); } };
     await Promise.all(['tap', 'cast', 'plop', 'chomp1', 'perfect', 'good', 'lunge1', 'a_sea', 'm_title'].map(get)); this.apply(); await Promise.all([...FX, ...Object.keys(LOOPS)].filter((n) => !this.buf.has(n)).map(get)); this.apply();
   }
   volumes(sound: number, music: number): void { this.vol = { sound, music }; if (!this.ac) return; this.fx.gain.value = sound * sound * 0.9; this.music.gain.value = music * music * 0.62; }

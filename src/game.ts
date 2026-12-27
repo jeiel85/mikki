@@ -1,7 +1,7 @@
 import { Sound } from './audio/sound.ts';
 import { cm, kg, ko, n, name, setLang, t } from './i18n.ts';
 import { LURES, REROLL_PEARLS, REVIVE_PEARLS, Store, type Settled } from './meta/save.ts';
-import { PEARLS, PRODUCTS, adverts, buzz, shell, shop } from './platform/native.ts';
+import { PEARLS, PRODUCTS, adverts, buzz, native, shell, shop } from './platform/native.ts';
 import { DT, GOOD_EARLY, GOOD_LATE, HOME_DIVE, LEAP_TOP, Run, type Ev } from './sim/run.ts';
 import { TIDE_GOAL, TIDE_NEED, tide } from './sim/gear.ts';
 import { BY_ID, SPECIES } from './sim/species.ts';
@@ -23,16 +23,17 @@ export class Game {
     this.pages = new Pages(ui, { store: this.store, sound: this.sound, toast: (s) => this.toast(s), refresh: () => this.state === 'title' && this.drawTitle(), applySettings: () => this.settings(), bonus: () => this.bonus(), canBonus: () => this.canBonus(), buy: (id) => this.buy(id), restore: () => this.restore() });
   }
   async start(): Promise<void> {
-    const mark = h('div.splash', null, h('div', { html: MARK })); this.ui.append(mark); const t0 = performance.now(); this.listen(); this.settings(); await this.stage.load(); this.fit(); this.settings();
-    void this.connect(); await new Promise((r) => setTimeout(r, Math.max(0, 1300 - (performance.now() - t0)))); this.last = performance.now(); requestAnimationFrame((x) => this.frame(x)); this.drawTitle(); mark.classList.add('out'); setTimeout(() => mark.remove(), 460);
+    const mark = h('div.splash', null, h('div', { html: MARK })); this.ui.append(mark); const t0 = performance.now(); this.listen(); this.settings(); await this.stage.load(); this.fit(); this.settings(); await this.stage.warm(); this.stage.toTitle();
+    void this.connect(); this.sound.prefetch(); if (native) this.sound.wake(); await new Promise((r) => setTimeout(r, Math.max(0, 1300 - (performance.now() - t0)))); this.last = performance.now(); requestAnimationFrame((x) => this.frame(x)); this.drawTitle(); mark.classList.add('out'); setTimeout(() => mark.remove(), 460);
   }
-  private async connect(): Promise<void> { shop.onPurchase((p) => void this.grant(p.id, p.token)); const r = await shop.load(); if (r) { this.store.s.noAds = r.noAds; this.store.write(); } await adverts.refresh(); }
+  private async connect(): Promise<void> { shop.onPurchase((p) => void this.grant(p.id, p.token)); const r = await shop.load(); if (r) { this.store.s.noAds = r.noAds; this.store.write(); } if (!this.store.s.noAds && this.store.s.runs > 0) adverts.start(); }
 
   // ---- settings, size, input ------------------------------------------------------------------
   private settings(): void {
     const s = this.store.s.settings; this.sound.volumes(s.sound, s.music); this.stage.calm = s.calm; this.stage.lureTint = LURES[this.store.s.lure].tint; const lowMem = ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4, q = s.quality >= 0 ? s.quality : lowMem ? 1 : 2; if (q !== this.stage.quality) { this.stage.quality = q; this.squeeze = 1; this.frames.length = 0; this.fit(); }
   }
-  private fit(): void { this.stage.resize(innerWidth, innerHeight, Math.max(0.6, devicePixelRatio * this.squeeze)); if (this.run) this.run.viewHalfX = Math.max(3.6, Math.min(10, this.stage.halfX)); }
+  private fit(): void { this.stage.resize(innerWidth, innerHeight, Math.max(0.6, devicePixelRatio * this.squeeze)); if (this.run) this.run.viewHalfX = this.half; }
+  private get half(): number { return Math.max(3.6, Math.min(10, this.stage.halfX)); }
   private listen(): void {
     addEventListener('resize', () => this.fit()); for (const t of ['touchmove', 'gesturestart']) document.addEventListener(t, (e) => { if (!(e.target as HTMLElement).closest('.body')) e.preventDefault(); }, { passive: false }); document.addEventListener('visibilitychange', () => { if (document.hidden) { this.sound.sleep(true); if (this.state === 'play') this.pause(); } else { this.sound.sleep(false); this.last = performance.now(); } }); addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('pointerdown', (e) => { this.sound.wake(); const el = e.target as HTMLElement; if (el.closest('button,.page,.sheet,.result')) return; this.down(e); }, { passive: false }); addEventListener('pointermove', (e) => this.move(e)); addEventListener('pointerup', (e) => this.up(e)); addEventListener('pointercancel', () => { this.aim.down = false; });
@@ -61,7 +62,7 @@ export class Game {
     const step = (d: number) => { s.tide = Math.max(1, Math.min(s.tideMax, s.tide + d)); this.store.write(); this.sound.play('tap'); this.drawTitle(); }, tab = (id: PageId, ic: string, dot = false) => button(`tab${dot ? '.dot' : ''}`, [icon(ic), t(id as 'gear')], () => this.pages.show(id));
     const el = h(`div.col.title${s.tide >= 10 ? '.night' : ''}`, null, h('div.bar', null, money('coin', n(s.coins)), money('pearl', n(s.pearls)), h('span.sp'), button('g', icon('gear'), () => this.pages.show('settings'), { 'aria-label': t('settings') })), h('div.name', { html: LOGO + (ko() ? '' : '<span class="en">BAIT</span>') }), h('div.low', null,
       s.runs > 0 ? h('div.tide', null, button('a', icon('left'), () => step(-1), { disabled: s.tide <= 1, 'aria-label': 'tide -' }), h('div.mid', null, h('b.big', null, t('tide', s.tide)), h('small', null, s.tide < s.tideMax ? marks || t('best', n(s.best.total)) : s.tide >= 15 ? t('tideTop') : TIDE_NEED[s.tide - 1] - s.tideDone > 1 ? t('tideMore', name(what), s.tide + 1, TIDE_NEED[s.tide - 1] - s.tideDone) : t('tideGoal', name(what), s.tide + 1)), s.tide === s.tideMax && marks ? h('small', null, marks) : null), button('a', icon(s.tide < s.tideMax || s.tide >= 15 ? 'right' : 'lock'), () => step(1), { disabled: s.tide >= s.tideMax, 'aria-label': 'tide +' })) : null,
-      button('cast.big', t('cast'), () => this.cast()), h('div.tabs', null, tab('gear', 'rod'), tab('album', 'book'), tab('jobs', 'list'), tab('trap', 'trap', s.runs > 0 && this.store.trapReady() >= 1), shop.offers.length || s.noAds ? tab('shop', 'cart') : null)));
+      button('cast.big', t('cast'), () => this.cast()), h('div.tabs', null, tab('gear', 'rod', s.runs > 0 && this.store.canUpgrade()), tab('album', 'book'), tab('jobs', 'list'), tab('trap', 'trap', s.runs > 0 && this.store.trapReady() >= 1), shop.offers.length || s.noAds ? tab('shop', 'cart') : null)));
     if (old) { el.style.animation = 'none'; (el.querySelector('.name') as HTMLElement).style.animationDelay = `-${(performance.now() % 6000) / 1000}s`; old.replaceWith(el); } else this.ui.append(el); this.title = el;
   }
   home(): void { this.over?.remove(); this.over = null; this.sheetFor = ''; this.hud?.el.remove(); this.hud = null; this.run = null; this.state = 'title'; this.paused = false; this.stage.toTitle(); this.sound.muffle(0); this.drawTitle(); }
@@ -71,7 +72,7 @@ export class Game {
     if (this.state === 'drop' || this.state === 'play') return; if (this.state === 'result') this.stage.toTitle(); this.over?.remove(); this.over = null; this.state = 'drop'; this.title?.classList.add('gone'); const old = this.title; this.title = null; setTimeout(() => old?.remove(), 240); this.hud?.el.remove(); this.hud = null; this.run = null;
     this.stage.sky(this.store.s.tide >= 10 ? 'night' : 'dusk'); this.sound.play('cast'); buzz(this.store.s.settings.haptic, 12);
     this.stage.drop(() => {
-      const s = this.store.s; this.lesson = !s.taught; this.run = new Run({ seed: (Math.random() * 2 ** 31) | 0, tide: s.tide, gear: { ...s.gear }, viewHalfX: this.stage.halfX, lesson: this.lesson }); this.stage.begin(this.run); this.state = 'play'; this.paused = false; this.acc = this.hold = this.slow = 0; this.overIn = 0; this.print = null; this.moved = 0; this.chainN = 0; this.riseTold = false; this.tellUntil = 0;
+      const s = this.store.s; this.lesson = !s.taught; this.run = new Run({ seed: (Math.random() * 2 ** 31) | 0, tide: s.tide, gear: { ...s.gear }, viewHalfX: this.half, lesson: this.lesson }); this.stage.begin(this.run); this.state = 'play'; this.paused = false; this.acc = this.hold = this.slow = 0; this.overIn = 0; this.print = null; this.moved = 0; this.chainN = 0; this.riseTold = false; this.tellUntil = 0;
       this.aim.x = 0; this.aim.y = HOME_DIVE; this.hud = new Hud(this.stage, { reel: () => this.reel(), pause: () => this.pause() }); this.ui.append(this.hud.el); this.sound.play('plop'); buzz(s.settings.haptic, 22);
     });
   }
@@ -148,21 +149,21 @@ export class Game {
 
   // ---- the end of a trip ----------------------------------------------------------------------
   private async finish(r: Run): Promise<void> {
-    const p = r.payout(), got: Settled = this.store.settle(r), topFish = r.chain[r.chain.length - 1], s = this.sound; this.state = 'result'; this.hud?.el.remove(); this.hud = null; const top = topFish ? BY_ID[topFish.sp] : null;
+    const p = r.payout(), got: Settled = (() => { const g = this.store.settle(r); if (!this.store.s.noAds) adverts.start(); return g; })(), topFish = r.chain[r.chain.length - 1], s = this.sound; this.state = 'result'; this.hud?.el.remove(); this.hud = null; const top = topFish ? BY_ID[topFish.sp] : null;
     const print = topFish && r.hp > 0 ? h('div.print', null, this.print ?? h('div.noimg', null, fish(topFish.sp)), h('div.cap', null, h('b', null, name(top!)), h('span', null, `${cm(topFish.cm)} · ${kg(topFish.kg)}`))) : null, sum = h('div.sum'), notes = h('div.notes'), total = h('b', null, '0'), end = h('div.end');
     const el = h('div.result', { role: 'dialog' }, h('div.col', null, print ?? h('h2.big.gone2', null, t('lost')), h('div.side', null, sum, notes, end))); this.over = el; this.ui.append(el);
     const again = button('cast.big', t('again'), () => this.cast()), dbl = this.canBonus() && p.total > 0 ? button('buy.hot', [icon(this.store.s.noAds ? 'check' : 'ad'), t('double')], async () => { if (dbl!.hasAttribute('disabled')) return; dbl!.setAttribute('disabled', ''); if (await this.bonus()) { this.store.double(p.total); s.play('coins'); void count(total, p.total * 2, 700, n); dbl!.replaceWith(h('span.buy.no', null, t('doubled'))); } else dbl!.removeAttribute('disabled'); }) : null;
-    end.append(h('div.alt', null, dbl, button('buy.ghost', [icon('rod'), t('gear')], () => this.pages.show('gear')), button('buy.ghost', t('home'), () => this.home())), again);
+    end.append(h('div.alt', null, dbl, button(`buy.ghost${this.store.canUpgrade() ? '.dot' : ''}`, [icon('rod'), t('gear')], () => this.pages.show('gear')), button('buy.ghost', t('home'), () => this.home())), again);
     const row = (a: string, v: string) => { sum.append(h('div', null, h('span', null, a), h('b', null, v))); s.play('tap', { gain: 0.5 }); }, wait = (ms: number) => new Promise((x) => setTimeout(x, ms));
     await wait(print ? 420 : 150); if (!el.isConnected) return; if (p.chain) { row(t('catch'), n(p.chain)); await wait(130); } if (r.perfects) { row(t('perfects', r.perfects), `×${p.multi.toFixed(2)}`); await wait(130); } if (r.gulps) { row(t('swallowed', n(r.gulps)), `+${n(p.gulps)}`); await wait(130); } if (r.chests) { row(t('chests', r.chests), `+${n(p.chests)}`); await wait(130); } if (r.hp > 0 && r.leapT > 0) { row(t('photo'), r.photo > 0 ? `×${p.photo.toFixed(2)}` : t('photoMiss')); await wait(130); } if (p.pay > 1.001) { row(t('pay'), `×${p.pay.toFixed(2)}`); await wait(130); } if (p.lost) row(t('lost'), '×0.3');
     if (!el.isConnected) return; sum.append(h('div.tot', null, h('span', null, t('total')), total)); let k = 0; await count(total, p.total, Math.min(1100, 350 + p.total * 0.12), n, (q) => { if (q * 12 > k) { k++; s.play('coin', { gain: 0.35, rate: 1 + q * 0.5, gap: 0.03 }); } }); if (!el.isConnected) return; s.play('coins', { gain: 0.7 }); buzz(this.store.s.settings.haptic, 18);
-    const note = (ic: string, text: string, pay = 0) => notes.childElementCount < (innerHeight < 700 ? 3 : 5) && notes.append(h('p', null, icon(ic), text, pay ? money('pearl', `+${pay}`) : null)); if (got.record) { note('check', t('record')); s.play('record', { gain: 0.8 }); } if (got.tideUp) note('scent', t('opened', got.tideUp)); for (const j of got.jobs) note('list', jobText(j), j.pay); for (const f of got.fresh.slice(-2)) note('book', `${name(BY_ID[f])} — ${t('newFish')}`, 1); if (!got.fresh.length) for (const f of got.bigger.slice(-1)) note('book', `${name(BY_ID[f])} — ${t('bigger')}`);
+    const note = (ic: string, text: string, pay = 0) => notes.childElementCount < (innerHeight < 700 ? 3 : 5) && notes.append(h('p', null, icon(ic), text, pay ? money('pearl', `+${pay}`) : null)); if (got.record) { note('check', t('record')); s.play('record', { gain: 0.8 }); } if (got.tideUp) note('scent', t('opened', got.tideUp)); else if (r.hp > 0 && r.tide.level === this.store.s.tideMax && r.tide.level < 15 && r.tier >= TIDE_GOAL[r.tide.level - 1]) { const lv = r.tide.level; note('scent', t('tideMore', name(SPECIES.find((x) => x.tier === TIDE_GOAL[lv - 1])!), lv + 1, TIDE_NEED[lv - 1] - this.store.s.tideDone)); } for (const j of got.jobs) note('list', jobText(j), j.pay); for (const f of got.fresh.slice(-2)) note('book', `${name(BY_ID[f])} — ${t('newFish')}`, 1); if (!got.fresh.length) for (const f of got.bigger.slice(-1)) note('book', `${name(BY_ID[f])} — ${t('bigger')}`);
   }
 
   // ---- store ----------------------------------------------------------------------------------
   private async buy(id: string): Promise<void> { try { const r = await shop.buy(id); if (r.state === 'done') await this.grant(r.id, r.token); else if (r.state === 'pending') this.toast(t('pending')); } catch (e) { console.warn('buy', e); this.sound.play('deny'); this.toast(t('buyFail')); } }
   private async grant(id: string, token: string): Promise<void> {
-    if (id === PRODUCTS.noAds) { if (this.store.s.noAds) return; this.store.s.noAds = true; } else { const v = PEARLS[id]; if (!v) return; await shop.consume(token); this.store.s.pearls += v; } this.store.write(); this.sound.play('pearl'); this.toast(t('thanks')); if (this.state === 'title') this.drawTitle();
+    if (id === PRODUCTS.noAds) { if (this.store.s.noAds) return; this.store.s.noAds = true; } else { const v = PEARLS[id]; if (!v) return; const given = this.store.addPack(token, v); await shop.consume(token).catch((e: unknown) => console.warn('consume, tried again next start', e)); if (!given) return; } this.store.write(); this.sound.play('pearl'); this.toast(t('thanks')); if (this.state === 'title') this.drawTitle();
   }
   private async restore(): Promise<void> { const r = await shop.load(); if (!r) { this.toast(t('shopOff')); return; } this.store.s.noAds = r.noAds; this.store.write(); this.toast(t('restored')); }
   private toast(text: string): void { this.ui.querySelector('.toast')?.remove(); const e = h('div.toast', { role: 'status' }, text); this.ui.append(e); setTimeout(() => e.remove(), 2200); }

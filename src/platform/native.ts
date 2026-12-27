@@ -1,3 +1,4 @@
+import { App } from '@capacitor/app';
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 
 /** Google Play products. Prices always come from the store; nothing is sold when the store does not list it. */
@@ -10,17 +11,17 @@ interface ShopPlugin {
   consume(o: { token: string }): Promise<void>;
   addListener(e: 'purchased', f: (p: { id: string; token: string }) => void): Promise<PluginListenerHandle>;
 }
-interface AdsPlugin { ready(): Promise<{ ready: boolean }>; rewarded(): Promise<{ earned: boolean }>; privacy(): Promise<{ needed: boolean }>; openPrivacy(): Promise<void> }
-interface AppPlugin { exit(): Promise<void>; addListener(e: 'back', f: () => void): Promise<PluginListenerHandle> }
-const Shop = registerPlugin<ShopPlugin>('Shop'), Ads = registerPlugin<AdsPlugin>('Ads'), Shell = registerPlugin<AppPlugin>('Shell');
+interface AdsPlugin { start(): Promise<void>; addListener(e: 'state', f: (s: { ready: boolean }) => void): Promise<PluginListenerHandle>; rewarded(): Promise<{ earned: boolean }>; privacy(): Promise<{ needed: boolean }>; openPrivacy(): Promise<void> }
+const Shop = registerPlugin<ShopPlugin>('Shop'), Ads = registerPlugin<AdsPlugin>('Ads');
 export const native = Capacitor.getPlatform() === 'android';
 
 /** Adverts exist only in the Android app. On the web `can` stays false and no advert button is ever drawn. */
 export const adverts = {
-  can: false,
-  async refresh(): Promise<boolean> { if (!native) return false; try { this.can = (await Ads.ready()).ready; } catch (e) { console.warn('ads', e); this.can = false; } return this.can; },
+  can: false, begun: false,
+  /** Asks for consent where needed and gets the first advert ready. Never called for people who bought adverts out. */
+  start(): void { if (!native || this.begun) return; this.begun = true; void Ads.addListener('state', (s) => { this.can = s.ready; }); Ads.start().catch((e: unknown) => { console.warn('ads', e); this.begun = false; }); },
   /** True only when the reward was really earned. */
-  async watch(): Promise<boolean> { if (!native) return false; try { return (await Ads.rewarded()).earned; } catch (e) { console.warn('ads', e); return false; } finally { void this.refresh(); } },
+  async watch(): Promise<boolean> { if (!native) return false; try { return (await Ads.rewarded()).earned; } catch (e) { console.warn('ads', e); return false; } },
   async privacyNeeded(): Promise<boolean> { if (!native) return false; try { return (await Ads.privacy()).needed; } catch { return false; } },
   openPrivacy(): Promise<void> { return Ads.openPrivacy(); },
 };
@@ -37,6 +38,6 @@ export const shop = {
   consume(token: string): Promise<void> { return Shop.consume({ token }); },
   onPurchase(f: (p: { id: string; token: string }) => void): void { if (native) void Shop.addListener('purchased', f); },
 };
-export const shell = { onBack(f: () => void): void { if (native) void Shell.addListener('back', f); }, exit(): void { if (native) void Shell.exit(); } };
+export const shell = { onBack(f: () => void): void { if (native) void App.addListener('backButton', f); }, exit(): void { if (native) void App.exitApp(); } };
 
 export function buzz(on: boolean, p: number | number[]): void { if (on && navigator.vibrate) navigator.vibrate(p); }
