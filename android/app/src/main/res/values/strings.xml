@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">미끼</string>
+    <string name="title_activity_main">미끼</string>
+    <string name="package_name">com.jeiel85.mikki</string>
+    <string name="custom_url_scheme">com.jeiel85.mikki</string>
+    <!-- Google's sample AdMob app; keep it the same as ADS_APP in AdsPlugin.kt -->
+    <string name="ads_app_id" translatable="false">ca-app-pub-3940256099942544~3347511713</string>
+</resources>

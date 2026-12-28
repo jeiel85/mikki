@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The hook of the name: the last stroke of 미끼. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:strokeColor="#FF6A2B" android:strokeWidth="2.8" android:pathData="M61.4,28.2a4.2,4.2 0,1 1,-8.4 0a4.2,4.2 0,1 1,8.4 0" />
+    <path android:fillColor="#FF6A2B" android:pathData="M49,33H65.500V69.500C65.500,81.500 57.500,88 49,87.300C41.500,86.500 37,81 36.600,73L35,68.500L43.200,76.500C45.100,78.200 47.800,78.200 50.500,77C54.500,75.300 49,71.500 49,69.500Z" />
+</vector>

@@ -1,0 +1,3 @@
+First closed test version.
+A fishing action game in which every fish you catch becomes the next bait.
+Adverts are test adverts, and nothing is on sale yet.
