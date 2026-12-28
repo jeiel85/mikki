@@ -3,7 +3,6 @@
 [![Three.js](https://img.shields.io/badge/Three.js-r185-black?style=for-the-badge&logo=three.js)](https://threejs.org/)
 [![Vite](https://img.shields.io/badge/Vite-8.x-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vitejs.dev/)
 [![GitHub Pages](https://img.shields.io/badge/Deploy-GitHub%20Pages-22c55e?style=for-the-badge&logo=github)](https://jeiel85.github.io/crossy-fish/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](https://opensource.org/licenses/MIT)
 
 > **"길건너 친구들" 특유의 아기자기한 3D 복셀 아트 감성으로 즐기는 100% 리얼 손맛 낚시 게임!**  
 > 장애물 피하기는 그만! 평화로운 호숫가, 트로피컬 산호초, 얼어붙은 북극 빙하, 화산 칼데라, 2077 사이버 운하에서 찌를 던지고, 입질을 느끼며, 릴을 감아올리는 짜릿한 낚시를 즐겨보세요!
@@ -113,4 +112,4 @@ npm run build
 
 ## 📄 라이선스 (License)
 
-This project is licensed under the MIT License.
+모든 권리 보유(All rights reserved)입니다. 자세한 내용은 [LICENSE](LICENSE)에 있습니다.
