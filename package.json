@@ -4,7 +4,7 @@
   "private": true,
   "description": "A food-chain fishing game: the fish you catch is the bait for the next one.",
   "type": "module",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "engines": {
     "node": ">=22.18"
   },

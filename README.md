@@ -63,4 +63,4 @@ python tools/font/subset.py         # 화면에 쓰는 글자만 남긴 글꼴 (
 
 ## 라이선스
 
-코드는 MIT입니다.
+모든 권리 보유(All rights reserved)입니다. 저장소는 개발 과정을 보여 주려고 공개한 것이며 오픈소스가 아닙니다. 자세한 내용은 [LICENSE](LICENSE)에 있습니다.
