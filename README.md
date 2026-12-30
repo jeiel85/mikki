@@ -1,11 +1,17 @@
-# 미끼
+# 미끼 (Mikki) — 먹이사슬을 거슬러 오르는 낚시 액션
 
 잡은 물고기가 다음 미끼가 되는 낚시 액션 게임입니다. 전갱이로 시작해 먹이사슬을 거슬러 오르고, 지치기 전에 감아올리며, 올라오는 길에 물고기 떼를 삼킨 뒤 수면 위로 뛰어오르는 순간을 찍습니다. 한 판은 처음에 30~45초, 물때가 오르면 1분 30초쯤입니다.
 
 ![미끼](art/store/feature-1024x500.png)
 
-- 웹판: <https://jeiel85.github.io/crossy-fish/> (`main`에 합쳐지면 GitHub Pages로 배포됩니다)
-- 안드로이드: `android/` (Capacitor). 아직 배포하지 않았습니다.
+**[브라우저에서 바로 하기](https://jeiel85.github.io/mikki/)** · [개인정보처리방침](https://jeiel85.github.io/mikki/privacy.html)
+
+| 장르 | 기기 | 기술 | 상태 |
+|---|---|---|---|
+| 낚시 액션 | 웹, Android | TypeScript · three.js · Capacitor | 웹판 공개, 안드로이드는 Google Play 비공개 테스트 제출 |
+
+- 웹판은 `main`에 합쳐지면 GitHub Pages로 배포됩니다. 안드로이드는 `android/`(Capacitor)에 있습니다.
+- 처음에는 복셀 낚시 게임 "Crossy Fish"였습니다. 저장소 이름도 `crossy-fish`에서 `mikki`로 맞췄습니다.
 
 ## 조작
 
